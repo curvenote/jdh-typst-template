@@ -1041,7 +1041,7 @@
         numbering(heading-numbering, ..levels)
         [. ]
       }
-      _#(it.body)_
+      #(it.body)
       #p-skip.update(false)
     ]
   }
@@ -1275,10 +1275,12 @@
         let hm = theme.at("hermeneutics", default: hm-def)
         let nc-def = jdh-theme.at("narrative-code")
         let nc = theme.at("narrative-code", default: nc-def)
-        let fade-fill = if in-hermeneutics-block.get() {
-          hm.at("fill", default: hm-def.at("fill"))
-        } else if in-narrative-code-block.get() {
+        // The fade must match the box the code is drawn on: a narrative code
+        // block inside a hermeneutics band is grey, not teal (JDH-099).
+        let fade-fill = if in-narrative-code-block.get() {
           nc.at("fill", default: nc-def.at("fill"))
+        } else if in-hermeneutics-block.get() {
+          hm.at("fill", default: hm-def.at("fill"))
         } else {
           white
         }
@@ -1414,7 +1416,7 @@
   // reading the PDF. APA 7th sets them roman, so this is a deliberate departure
   // and applies to the in-text citation only — the reference list is untouched,
   // since its entries are not `cite` elements.
-  show cite: it => emph(it)
+  show cite: it => text(style: "italic", it)
 
   // APA 7th unless a CSL file is supplied (`csl` option, JDH-078). `template.typ`
   // passes the same style to its own `#jdh-bibliography` call, which wins; this
