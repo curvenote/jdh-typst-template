@@ -631,8 +631,51 @@
     )
 }
 
+// Standalone-letter LaTeX commands and the characters they stand for. Typst's bibliography
+// engine turns some of these (\o, \r {A}) into a stray mark on the preceding letter, so
+// they are written out as Unicode before it sees them.
+#let jdh-bib-letters = (
+  o: "ø", O: "Ø", l: "ł", L: "Ł", ss: "ß", ae: "æ", AE: "Æ", oe: "œ", OE: "Œ",
+  aa: "å", AA: "Å", dh: "ð", DH: "Ð", th: "þ", TH: "Þ", dj: "đ", DJ: "Đ", ng: "ŋ", NG: "Ŋ",
+)
+
+// Accent commands on a CAPITAL letter, as the precomposed character. Typst's bibliography
+// engine drops the accent onto the neighbouring letter for these (\" {O} printing as a
+// diaeresis before a bare O) although it copes with the same accents on lowercase letters,
+// which are left to it. Pairs with no precomposed form are not listed and so stay as written.
+#let jdh-bib-accents = (
+  "'": (A: "Á", C: "Ć", E: "É", G: "Ǵ", I: "Í", K: "Ḱ", L: "Ĺ", M: "Ḿ", N: "Ń", O: "Ó", P: "Ṕ", R: "Ŕ", S: "Ś", U: "Ú", W: "Ẃ", Y: "Ý", Z: "Ź"),
+  "\"": (A: "Ä", E: "Ë", H: "Ḧ", I: "Ï", O: "Ö", U: "Ü", W: "Ẅ", X: "Ẍ", Y: "Ÿ"),
+  "v": (A: "Ǎ", C: "Č", D: "Ď", E: "Ě", G: "Ǧ", H: "Ȟ", I: "Ǐ", K: "Ǩ", L: "Ľ", N: "Ň", O: "Ǒ", R: "Ř", S: "Š", T: "Ť", U: "Ǔ", Z: "Ž"),
+  "r": (A: "Å", U: "Ů"),
+  "`": (A: "À", E: "È", I: "Ì", N: "Ǹ", O: "Ò", U: "Ù", W: "Ẁ", Y: "Ỳ"),
+  "^": (A: "Â", C: "Ĉ", E: "Ê", G: "Ĝ", H: "Ĥ", I: "Î", J: "Ĵ", O: "Ô", S: "Ŝ", U: "Û", W: "Ŵ", Y: "Ŷ", Z: "Ẑ"),
+  "~": (A: "Ã", E: "Ẽ", I: "Ĩ", N: "Ñ", O: "Õ", U: "Ũ", V: "Ṽ", Y: "Ỹ"),
+  "=": (A: "Ā", E: "Ē", G: "Ḡ", I: "Ī", O: "Ō", U: "Ū", Y: "Ȳ"),
+  ".": (A: "Ȧ", B: "Ḃ", C: "Ċ", D: "Ḋ", E: "Ė", F: "Ḟ", G: "Ġ", H: "Ḣ", I: "İ", M: "Ṁ", N: "Ṅ", O: "Ȯ", P: "Ṗ", R: "Ṙ", S: "Ṡ", T: "Ṫ", W: "Ẇ", X: "Ẋ", Y: "Ẏ", Z: "Ż"),
+)
+
 #let jdh-clean-bib(src) = {
   src
+    // \' E, \" {O}, \v S, \r A and the rest: an accent command, optional space, then a capital
+    // with or without its own braces. \v and \r are letters, so a space is needed to end the command.
+    .replace(regex("\\\\(['\"`^~=.vr])\\s*(?:\\{([A-Z])\\}|([A-Z]))"), m => {
+      let accent = m.captures.at(0)
+      let braced = m.captures.at(1) != none
+      let letter = if braced { m.captures.at(1) } else { m.captures.at(2) }
+      if not braced and accent in ("v", "r") and m.text.at(2) not in (" ", "\t") { m.text } else {
+        jdh-bib-accents.at(accent).at(letter, default: m.text)
+      }
+    })
+    // \r {A} / \r {a}: the ring accent with a braced letter.
+    .replace(regex("\\\\r\\s*\\{([Aa])\\}"), m => if m.captures.at(0) == "A" { "Å" } else { "å" })
+    // \o{}, {\o}, \o followed by a space, \ss{}. The whole command name is read first, so
+    // \oe is not taken for \o, nor \ll for \l; names not in the table are left alone.
+    // A trailing {} or run of spaces belongs to the command, as in TeX. A doubled backslash is a line break.
+    .replace(regex("\\\\\\\\|\\\\([a-zA-Z]+)(?:\\{\\}|[ \\t]+)?"), m => {
+      let letter = if m.captures.len() > 0 and m.captures.at(0) != none { jdh-bib-letters.at(m.captures.at(0), default: none) } else { none }
+      if letter == none { m.text } else { letter }
+    })
     .replace(regex("(\bmonth\s*=\s*)\{0?(\d{1,2})\}"), m => {
       let n = int(m.captures.at(1))
       if n >= 1 and n <= 12 { m.captures.at(0) + "{" + jdh-bib-months.at(n - 1) + "}" } else { m.text }
@@ -1041,7 +1084,7 @@
         numbering(heading-numbering, ..levels)
         [. ]
       }
-      _#(it.body)_
+      #(it.body)
       #p-skip.update(false)
     ]
   }
@@ -1275,10 +1318,12 @@
         let hm = theme.at("hermeneutics", default: hm-def)
         let nc-def = jdh-theme.at("narrative-code")
         let nc = theme.at("narrative-code", default: nc-def)
-        let fade-fill = if in-hermeneutics-block.get() {
-          hm.at("fill", default: hm-def.at("fill"))
-        } else if in-narrative-code-block.get() {
+        // The fade must match the box the code is drawn on: a narrative code
+        // block inside a hermeneutics band is grey, not teal (JDH-099).
+        let fade-fill = if in-narrative-code-block.get() {
           nc.at("fill", default: nc-def.at("fill"))
+        } else if in-hermeneutics-block.get() {
+          hm.at("fill", default: hm-def.at("fill"))
         } else {
           white
         }
@@ -1414,7 +1459,7 @@
   // reading the PDF. APA 7th sets them roman, so this is a deliberate departure
   // and applies to the in-text citation only — the reference list is untouched,
   // since its entries are not `cite` elements.
-  show cite: it => emph(it)
+  show cite: it => text(style: "italic", it)
 
   // APA 7th unless a CSL file is supplied (`csl` option, JDH-078). `template.typ`
   // passes the same style to its own `#jdh-bibliography` call, which wins; this
