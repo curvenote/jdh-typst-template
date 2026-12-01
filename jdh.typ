@@ -639,8 +639,34 @@
   aa: "å", AA: "Å", dh: "ð", DH: "Ð", th: "þ", TH: "Þ", dj: "đ", DJ: "Đ", ng: "ŋ", NG: "Ŋ",
 )
 
+// Accent commands on a CAPITAL letter, as the precomposed character. Typst's bibliography
+// engine drops the accent onto the neighbouring letter for these (\" {O} printing as a
+// diaeresis before a bare O) although it copes with the same accents on lowercase letters,
+// which are left to it. Pairs with no precomposed form are not listed and so stay as written.
+#let jdh-bib-accents = (
+  "'": (A: "Á", C: "Ć", E: "É", G: "Ǵ", I: "Í", K: "Ḱ", L: "Ĺ", M: "Ḿ", N: "Ń", O: "Ó", P: "Ṕ", R: "Ŕ", S: "Ś", U: "Ú", W: "Ẃ", Y: "Ý", Z: "Ź"),
+  "\"": (A: "Ä", E: "Ë", H: "Ḧ", I: "Ï", O: "Ö", U: "Ü", W: "Ẅ", X: "Ẍ", Y: "Ÿ"),
+  "v": (A: "Ǎ", C: "Č", D: "Ď", E: "Ě", G: "Ǧ", H: "Ȟ", I: "Ǐ", K: "Ǩ", L: "Ľ", N: "Ň", O: "Ǒ", R: "Ř", S: "Š", T: "Ť", U: "Ǔ", Z: "Ž"),
+  "r": (A: "Å", U: "Ů"),
+  "`": (A: "À", E: "È", I: "Ì", N: "Ǹ", O: "Ò", U: "Ù", W: "Ẁ", Y: "Ỳ"),
+  "^": (A: "Â", C: "Ĉ", E: "Ê", G: "Ĝ", H: "Ĥ", I: "Î", J: "Ĵ", O: "Ô", S: "Ŝ", U: "Û", W: "Ŵ", Y: "Ŷ", Z: "Ẑ"),
+  "~": (A: "Ã", E: "Ẽ", I: "Ĩ", N: "Ñ", O: "Õ", U: "Ũ", V: "Ṽ", Y: "Ỹ"),
+  "=": (A: "Ā", E: "Ē", G: "Ḡ", I: "Ī", O: "Ō", U: "Ū", Y: "Ȳ"),
+  ".": (A: "Ȧ", B: "Ḃ", C: "Ċ", D: "Ḋ", E: "Ė", F: "Ḟ", G: "Ġ", H: "Ḣ", I: "İ", M: "Ṁ", N: "Ṅ", O: "Ȯ", P: "Ṗ", R: "Ṙ", S: "Ṡ", T: "Ṫ", W: "Ẇ", X: "Ẋ", Y: "Ẏ", Z: "Ż"),
+)
+
 #let jdh-clean-bib(src) = {
   src
+    // \' E, \" {O}, \v S, \r A and the rest: an accent command, optional space, then a capital
+    // with or without its own braces. \v and \r are letters, so a space is needed to end the command.
+    .replace(regex("\\\\(['\"`^~=.vr])\\s*(?:\\{([A-Z])\\}|([A-Z]))"), m => {
+      let accent = m.captures.at(0)
+      let braced = m.captures.at(1) != none
+      let letter = if braced { m.captures.at(1) } else { m.captures.at(2) }
+      if not braced and accent in ("v", "r") and m.text.at(2) not in (" ", "\t") { m.text } else {
+        jdh-bib-accents.at(accent).at(letter, default: m.text)
+      }
+    })
     // \r {A} / \r {a}: the ring accent with a braced letter.
     .replace(regex("\\\\r\\s*\\{([Aa])\\}"), m => if m.captures.at(0) == "A" { "Å" } else { "å" })
     // \o{}, {\o}, \o followed by a space, \ss{}. The whole command name is read first, so
