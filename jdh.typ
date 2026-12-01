@@ -631,8 +631,25 @@
     )
 }
 
+// Standalone-letter LaTeX commands and the characters they stand for. Typst's bibliography
+// engine turns some of these (\o, \r {A}) into a stray mark on the preceding letter, so
+// they are written out as Unicode before it sees them.
+#let jdh-bib-letters = (
+  o: "ø", O: "Ø", l: "ł", L: "Ł", ss: "ß", ae: "æ", AE: "Æ", oe: "œ", OE: "Œ",
+  aa: "å", AA: "Å", dh: "ð", DH: "Ð", th: "þ", TH: "Þ", dj: "đ", DJ: "Đ", ng: "ŋ", NG: "Ŋ",
+)
+
 #let jdh-clean-bib(src) = {
   src
+    // \r {A} / \r {a}: the ring accent with a braced letter.
+    .replace(regex("\\\\r\\s*\\{([Aa])\\}"), m => if m.captures.at(0) == "A" { "Å" } else { "å" })
+    // \o{}, {\o}, \o followed by a space, \ss{}. The whole command name is read first, so
+    // \oe is not taken for \o, nor \ll for \l; names not in the table are left alone.
+    // A trailing {} or run of spaces belongs to the command, as in TeX. A doubled backslash is a line break.
+    .replace(regex("\\\\\\\\|\\\\([a-zA-Z]+)(?:\\{\\}|[ \\t]+)?"), m => {
+      let letter = if m.captures.len() > 0 and m.captures.at(0) != none { jdh-bib-letters.at(m.captures.at(0), default: none) } else { none }
+      if letter == none { m.text } else { letter }
+    })
     .replace(regex("(\bmonth\s*=\s*)\{0?(\d{1,2})\}"), m => {
       let n = int(m.captures.at(1))
       if n >= 1 and n <= 12 { m.captures.at(0) + "{" + jdh-bib-months.at(n - 1) + "}" } else { m.text }
