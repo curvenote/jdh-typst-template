@@ -327,6 +327,15 @@
   state("jdh-cell-mode", false).update(true)
   state("jdh-cell-num", none).update(n)
 }
+
+/// Code appendix (jdh-cli build --code-appendix). `jdh-code-cell(n)` goes before
+/// each body code cell: the next narrative code block shows `n` in the margin
+/// and links to its entry in the appendix. It is its own state, apart from
+/// `jdh-cell`, so paragraph numbering is untouched.
+#let jdh-code-num = state("jdh-code-num", none)
+#let jdh-code-cell(n) = jdh-code-num.update(n)
+/// On while an appendix entry is drawn: code is not truncated, and its number does not link on.
+#let jdh-no-truncate = state("jdh-no-truncate", false)
 #let in-hermeneutics-block = state("jdh-in-hermeneutics-block", false)
 #let in-narrative-code-block = state("jdh-in-narrative-code-block", false)
 #let in-jdh-table-block = state("jdh-in-jdh-table-block", false)
@@ -602,9 +611,44 @@
     #in-narrative-code-block.update(true)
     #paragraph-number-left-offset.update(left-inset)
     #body
+    #jdh-code-num.update(none)
     #paragraph-number-left-offset.update(0pt)
     #in-narrative-code-block.update(false)
   ]
+}
+
+/// Whether `target` (a label) is in the document: a link to a missing label is a compile error.
+#let jdh-has-target(target) = target != none and query(target).len() > 0
+
+/// The "all code" appendix (jdh-cli build --code-appendix): every code cell in full, in
+/// the order given, each with its cell number and a link back to where it appears in
+/// the article. `entries` are (num, lang, kind, label, code) dictionaries.
+///
+/// Each entry is labelled `<jdh-appendix-N>`, which the body code blocks link forward to.
+/// Body code is labelled `<jdh-code-N>` by the narrative-code plugin; figures, tables and
+/// media by their own label. A link whose target is not in the document is left out.
+/// Links are boxed because a link alone in a paragraph breaks PDF export (see the
+/// paragraph-number injection in `show par`).
+#let jdh-code-appendix(entries) = context {
+  if state("jdh-code-appendix-on", false).get() {
+    // One number per cell: with no number waiting, nothing in the appendix is numbered.
+    jdh-cell(none)
+    heading(level: 1, outlined: false, text(10pt, "Appendix: Code"))
+    for e in entries {
+      let target = if e.kind == "body" {
+        label("jdh-code-" + str(e.num))
+      } else if e.label != none {
+        label(e.label)
+      } else { none }
+      let what = (body: "Code", figure: "Figure code", table: "Table code", video: "Video code", sound: "Sound code").at(e.kind, default: "Code")
+      text(size: 8pt)[#what#if jdh-has-target(target) [ #h(1em) #box(link(target)[Back to text])]]
+      parbreak()
+      jdh-code-num.update(e.num)
+      jdh-no-truncate.update(true)
+      [#narrative-code-block(raw(e.code, lang: e.lang, block: true))#label("jdh-appendix-" + str(e.num))]
+      jdh-no-truncate.update(false)
+    }
+  }
 }
 
 // Tidy the bibliography MyST writes before Typst reads it (JDH-072).
@@ -870,7 +914,7 @@
   // Otherwise headings (with their larger font) would push the number
   // further left than the paragraph version, causing the columns to
   // not line up.
-  let p-display-for(num) = context {
+  let p-display-for(num, to: none) = context {
     let left-offset = paragraph-number-left-offset.get()
     let dy-extra = 0pt
     if in-narrative-code-block.get() {
@@ -891,7 +935,11 @@
           weight: pnum-theme.weight,
           style: pnum-theme.style,
           fill: pnum-theme.fill,
-          if num == auto { p-counter.display("1") } else { num },
+          {
+            let shown = if num == auto { p-counter.display("1") } else { num }
+            // A code number links to its appendix entry; boxed, see `jdh-code-appendix`.
+            if to != none { box(link(to, shown)) } else { shown }
+          },
         )),
       ),
     ))
@@ -940,6 +988,7 @@
 
   if (page-start != none) {counter(page).update(page-start)}
   state("THEME").update(theme)
+  state("jdh-code-appendix-on").update(options.at("code_appendix", default: false) == true)
   // Watermark across every page of a pre-publication build (JDH-077). Placeholder
   // styling: the wording comes from the `preprint_text` option, everything else
   // from `jdh-theme.preprint`, so JDH can restyle it without touching this code.
@@ -1295,7 +1344,7 @@
           code-lines-all
         }
         let line-height = code-theme.at("line-height", default: 16pt)
-        let max-lines = code-theme.at("max-lines", default: 15)
+        let max-lines = if jdh-no-truncate.get() { 1000000 } else { code-theme.at("max-lines", default: 15) }
         let estimate-char = code-theme.at("wrap-estimate-char", default: "0")
         let wrap-scale = code-theme.at("wrap-width-scale", default: 1.0)
         let char-width = measure(text(
@@ -1318,6 +1367,14 @@
         let hm = theme.at("hermeneutics", default: hm-def)
         let nc-def = jdh-theme.at("narrative-code")
         let nc = theme.at("narrative-code", default: nc-def)
+        // Code appendix: the cell number set by `jdh-code-cell`, shown in the margin and
+        // linked to the block's appendix entry (not inside the appendix itself).
+        let code-n = jdh-code-num.get()
+        let appendix-target = if code-n != none and not jdh-no-truncate.get() {
+          let t = label("jdh-appendix-" + str(code-n))
+          if jdh-has-target(t) { t } else { none }
+        } else { none }
+        let code-number = if code-n != none { p-display-for(str(code-n), to: appendix-target) }
         // The fade must match the box the code is drawn on: a narrative code
         // block inside a hermeneutics band is grey, not teal (JDH-099).
         let fade-fill = if in-narrative-code-block.get() {
@@ -1354,7 +1411,8 @@
                     weight: code-theme.at("more-text-weight", default: theme.body-weight),
                     fill: theme.color,
                   )[
-                    #hidden-lines #if hidden-lines == 1 { "line more" } else { "lines more" }
+                    #let more = [#hidden-lines #if hidden-lines == 1 { "line more" } else { "lines more" }]
+                    #if appendix-target != none { box(link(appendix-target, more)) } else { more }
                   ]
                   ]
                 ]
@@ -1373,6 +1431,7 @@
           // internal paragraphs (code lines, "N lines more" footer).
           [
             #p-step
+            #code-number
             #p-skip.update(true)
             #if show-code-marker {
               hermeneutics-code-marker(if hidden-lines > 0 [HERMENEUTICS\ CODE EXCERPT] else [HERMENEUTICS\ CODE], kind: "start", dy: marker.at("start-dy", default: marker-def.at("start-dy")))
@@ -1388,6 +1447,7 @@
           // suppress the show-par rule inside code / truncation footer paragraphs.
           [
             #context if not cell-mode.get() [#p-display#p-step]
+            #code-number
             #p-skip.update(true)
             #code-body
             #p-skip.update(false)

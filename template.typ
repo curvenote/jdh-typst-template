@@ -107,6 +107,9 @@
   [# if options.preprint #]
     preprint: true,
   [# endif #]
+  [# if options.code_appendix #]
+    code_appendix: true,
+  [# endif #]
   [# if options.preprint_text #]
     preprint_text: "[-options.preprint_text-]",
   [# endif #]
