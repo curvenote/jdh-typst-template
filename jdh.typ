@@ -586,7 +586,9 @@
 
 /// Narrative code blocks (main-flow code cells) from the narrative-code MyST plugin.
 /// Fill/padding come from `jdh-theme.narrative-code`; truncation from `jdh-theme.code`.
-#let narrative-code-block(body) = context {
+/// `back`, if given, is content drawn in the right-hand margin inside the fill, level with
+/// the first line of code (the code appendix's "Back" link, mirroring the left cell number).
+#let narrative-code-block(body, back: none) = context {
   let th = state("THEME").get()
   let theme = if th == none { jdh-theme } else { th }
   let nc-def = jdh-theme.at("narrative-code")
@@ -608,6 +610,12 @@
     inset: inset,
     outset: (right: right-outset),
   )[
+    #if back != none {
+      // Placed in the block's own body, so it is positioned against the block and
+      // only on its first page when the block breaks across pages.
+      let right-inset = if type(inset) == dictionary { inset.at("right", default: 0pt) } else { inset }
+      place(top + left, layout(size => move(dx: size.width + right-inset, box(width: 24pt, align(left, text(size: 8pt, back))))))
+    }
     #in-narrative-code-block.update(true)
     #paragraph-number-left-offset.update(left-inset)
     #body
@@ -650,12 +658,12 @@
       } else if e.label != none {
         label(e.label)
       } else { none }
-      let what = (body: "Code", figure: "Figure code", table: "Table code", video: "Video code", sound: "Sound code").at(e.kind, default: "Code")
-      text(size: 8pt)[#what#if jdh-has-target(target) [ #h(1em) #box(link(target, text(fill: link-color)[Back to text]))]]
-      parbreak()
+      let back = if jdh-has-target(target) { box(link(target, text(fill: link-color)[Back])) }
+      // Keeps the height of the caption strip this entry used to have above its block.
+      v(16.2pt)
       jdh-code-num.update(e.num)
       jdh-no-truncate.update(true)
-      [#narrative-code-block(raw(e.code, lang: e.lang, block: true))#label("jdh-appendix-" + str(e.num))]
+      [#narrative-code-block(raw(e.code, lang: e.lang, block: true), back: back)#label("jdh-appendix-" + str(e.num))]
       jdh-no-truncate.update(false)
     }
   }
