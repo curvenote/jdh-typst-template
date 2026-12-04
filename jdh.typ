@@ -629,8 +629,16 @@
 /// media by their own label. A link whose target is not in the document is left out.
 /// Links are boxed because a link alone in a paragraph breaks PDF export (see the
 /// paragraph-number injection in `show par`).
-#let jdh-code-appendix(entries) = context {
+///
+/// This only stores `entries`; the template draws them with `jdh-code-appendix-render`
+/// after the References, so the appendix comes last.
+#let jdh-code-appendix(entries) = state("jdh-code-appendix-entries").update(entries)
+
+#let jdh-code-appendix-render() = context {
   if state("jdh-code-appendix-on", false).get() {
+    let entries = state("jdh-code-appendix-entries", ()).final()
+    if entries.len() == 0 { return }
+    pagebreak(weak: true)
     // One number per cell: with no number waiting, nothing in the appendix is numbered.
     jdh-cell(none)
     heading(level: 1, outlined: false, text(10pt, "Appendix: Code"))
