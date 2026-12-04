@@ -588,7 +588,8 @@
 /// Fill/padding come from `jdh-theme.narrative-code`; truncation from `jdh-theme.code`.
 /// `back`, if given, is content drawn in the right-hand margin inside the fill, level with
 /// the first line of code (the code appendix's "Back" link, mirroring the left cell number).
-#let narrative-code-block(body, back: none) = context {
+/// `width` is auto for body code; the appendix passes 100% so the fill always reaches the margin.
+#let narrative-code-block(body, back: none, width: auto) = context {
   let th = state("THEME").get()
   let theme = if th == none { jdh-theme } else { th }
   let nc-def = jdh-theme.at("narrative-code")
@@ -604,6 +605,7 @@
     inset
   }
   block(
+    width: width,
     breakable: true,
     spacing: block-spacing,
     fill: fill,
@@ -663,7 +665,7 @@
       v(16.2pt)
       jdh-code-num.update(e.num)
       jdh-no-truncate.update(true)
-      [#narrative-code-block(raw(e.code, lang: e.lang, block: true), back: back)#label("jdh-appendix-" + str(e.num))]
+      [#narrative-code-block(raw(e.code, lang: e.lang, block: true), back: back, width: 100%)#label("jdh-appendix-" + str(e.num))]
       jdh-no-truncate.update(false)
     }
   }
