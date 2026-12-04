@@ -641,6 +641,8 @@
     pagebreak(weak: true)
     // One number per cell: with no number waiting, nothing in the appendix is numbered.
     jdh-cell(none)
+    let th = state("THEME").get()
+    let link-color = (if th == none { jdh-theme } else { th }).at("online-link-color", default: rgb("#5e2bff"))
     heading(level: 1, outlined: false, text(10pt, "Appendix: Code"))
     for e in entries {
       let target = if e.kind == "body" {
@@ -649,7 +651,7 @@
         label(e.label)
       } else { none }
       let what = (body: "Code", figure: "Figure code", table: "Table code", video: "Video code", sound: "Sound code").at(e.kind, default: "Code")
-      text(size: 8pt)[#what#if jdh-has-target(target) [ #h(1em) #box(link(target)[Back to text])]]
+      text(size: 8pt)[#what#if jdh-has-target(target) [ #h(1em) #box(link(target, text(fill: link-color)[Back to text]))]]
       parbreak()
       jdh-code-num.update(e.num)
       jdh-no-truncate.update(true)
@@ -946,7 +948,8 @@
           {
             let shown = if num == auto { p-counter.display("1") } else { num }
             // A code number links to its appendix entry; boxed, see `jdh-code-appendix`.
-            if to != none { box(link(to, shown)) } else { shown }
+            // The fill sits inside the link: the link rule's black would otherwise win over the grey.
+            if to != none { box(link(to, text(fill: pnum-theme.fill, shown))) } else { shown }
           },
         )),
       ),
@@ -1420,7 +1423,7 @@
                     fill: theme.color,
                   )[
                     #let more = [#hidden-lines #if hidden-lines == 1 { "line more" } else { "lines more" }]
-                    #if appendix-target != none { box(link(appendix-target, more)) } else { more }
+                    #if appendix-target != none { box(link(appendix-target, text(fill: theme.at("online-link-color", default: rgb("#5e2bff")), more))) } else { more }
                   ]
                   ]
                 ]
