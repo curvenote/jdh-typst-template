@@ -57,6 +57,9 @@ options:
   - id: preprint
     type: boolean
     description: Watermark every page as a pre-publication build (jdh-cli build --preprint).
+  - id: code_appendix
+    type: boolean
+    description: Draw the "all code" appendix and number code cells in the margin (jdh-cli build --code-appendix).
   - id: preprint_text
     type: string
     description: Wording of the preprint watermark (default "PREPRINT").

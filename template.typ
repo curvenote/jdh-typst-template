@@ -107,6 +107,9 @@
   [# if options.preprint #]
     preprint: true,
   [# endif #]
+  [# if options.code_appendix #]
+    code_appendix: true,
+  [# endif #]
   [# if options.preprint_text #]
     preprint_text: "[-options.preprint_text-]",
   [# endif #]
@@ -138,3 +141,5 @@
 #jdh-bibliography(read("[-doc.bibtex-]"), title: text(10pt, "References"), style: "apa")
 [# endif #]
 [# endif #]
+
+#jdh-code-appendix-render()
