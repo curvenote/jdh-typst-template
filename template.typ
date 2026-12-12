@@ -116,6 +116,13 @@
   [# if options.figure_placement #]
     figure_placement: "[-options.figure_placement-]",
   [# endif #]
+  [# if options.hyphenate !== undefined #]
+    // Not `if options.hyphenate`: the only value worth sending is `false`.
+    hyphenate: [-options.hyphenate-],
+  [# endif #]
+  [# if options.lang #]
+    lang: "[-options.lang-]",
+  [# endif #]
   ),
   parts: (
   [# if parts.abstract #]

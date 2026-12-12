@@ -1084,8 +1084,18 @@
     it
   }
 
-  // Set the body font.
-  set text(font: theme.font, size: theme.body-size, weight: theme.body-weight, tracking: theme.body-tracking)
+  // Set the body font, and the language that drives hyphenation patterns and
+  // smart quotes. `hyphenate: auto` (Typst's default) hyphenates whenever a
+  // paragraph is justified, which ours are, so `--no-hyphenate` has to say so
+  // explicitly (JDH-112).
+  set text(
+    font: theme.font,
+    size: theme.body-size,
+    weight: theme.body-weight,
+    tracking: theme.body-tracking,
+    lang: options.at("lang", default: "en"),
+    hyphenate: options.at("hyphenate", default: auto),
+  )
   // Configure equation numbering and spacing.
   set math.equation(numbering: "(1)")
   show math.equation: set block(spacing: 1em)
