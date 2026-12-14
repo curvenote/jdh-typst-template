@@ -63,6 +63,17 @@ options:
   - id: preprint_text
     type: string
     description: Wording of the preprint watermark (default "PREPRINT").
+  - id: hyphenate
+    type: boolean
+    description: Hyphenate the body text (jdh-cli build; on by default, --no-hyphenate turns it off).
+  - id: lang
+    type: choice
+    choices:
+      - en
+      - fr
+      - de
+    default: en
+    description: Article language, for hyphenation patterns and smart quotes (jdh-cli build --lang).
   - id: figure_placement
     type: choice
     choices:
